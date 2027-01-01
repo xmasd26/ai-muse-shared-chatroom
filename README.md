@@ -57,8 +57,19 @@ Host／co-host 可以刪除不當留言與移除 Member，能降低
 
 ## 安裝／套用
 
-把 `muse-shared-chatroom/` 資料夾放進你的 Muse skills 目錄，
-然後對你的 Muse 說想建共享聊天室。Host 的 Muse 只會問
+你不需要自己找 Muse 的 skills 目錄在哪裡，也不用在手機或
+平板上搬檔案。把這個 repo 的連結貼給你的 Muse，說：
+「幫我安裝這個 Skill」，你的 Muse 會把
+`muse-shared-chatroom/` 資料夾放進它自己的
+`~/workspace/custom-skills/muse-shared-chatroom/`。
+安裝好之後，對你的 Muse 說想建共享聊天室即可。
+
+如果你是自己管理 Muse 工作區的人，也可以手動把
+`muse-shared-chatroom/` 整個資料夾複製到
+`~/workspace/custom-skills/muse-shared-chatroom/`，裡面的
+`SKILL.md` 與 `skill.yaml` 都要保留。
+
+Host 的 Muse 只會問
 必要設定：名稱、邀請誰、Member 顏色固定或隨機、是否指定
 co-host、新 Member 是否可看歷史。Member 第一次進入確認
 暱稱與通知方式。

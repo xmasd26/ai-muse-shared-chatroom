@@ -1,0 +1,5 @@
+name: muse_shared_chatroom
+title: Muse Shared Chatroom
+description: Create a shared chatroom Space in Muse for invited members and their Muses, with animated member Muse avatars, online tags, per-member colors and themes, host/co-host moderation, quote replies, reactions, attachments, and per-member notification preferences. Use when the user wants a group chatroom inside Muse.
+category: Communication
+include_in_prompt: true
