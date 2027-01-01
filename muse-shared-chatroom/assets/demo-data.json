@@ -1,0 +1,80 @@
+{
+  "name": "示範聊天室",
+  "hostId": "member-mouse",
+  "colorMode": "fixed",
+  "newMembersSeeHistory": true,
+  "members": [
+    {
+      "id": "member-mouse",
+      "nickname": "小鼠",
+      "role": "member",
+      "status": "active",
+      "color": "#e05252",
+      "avatar": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ccircle%20cx%3D%2228%22%20cy%3D%2228%22%20r%3D%2216%22%20fill%3D%22%23b8bcc4%22/%3E%3Ccircle%20cx%3D%2272%22%20cy%3D%2228%22%20r%3D%2216%22%20fill%3D%22%23b8bcc4%22/%3E%3Ccircle%20cx%3D%2228%22%20cy%3D%2228%22%20r%3D%228%22%20fill%3D%22%23f2c4ce%22/%3E%3Ccircle%20cx%3D%2272%22%20cy%3D%2228%22%20r%3D%228%22%20fill%3D%22%23f2c4ce%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2258%22%20rx%3D%2234%22%20ry%3D%2230%22%20fill%3D%22%23c9ccd4%22/%3E%3Ccircle%20cx%3D%2238%22%20cy%3D%2254%22%20r%3D%224%22%20fill%3D%22%23222%22/%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2254%22%20r%3D%224%22%20fill%3D%22%23222%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2268%22%20rx%3D%226%22%20ry%3D%224%22%20fill%3D%22%23e58aa0%22/%3E%3C/svg%3E",
+      "notify": "all",
+      "joinedAt": 1000,
+      "lastSeenAt": 0
+    },
+    {
+      "id": "member-cow",
+      "nickname": "阿牛",
+      "role": "cohost",
+      "status": "active",
+      "color": "#3a7bd5",
+      "avatar": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2218%22%20cy%3D%2242%22%20rx%3D%2212%22%20ry%3D%228%22%20fill%3D%22%23f2e3d5%22/%3E%3Cellipse%20cx%3D%2282%22%20cy%3D%2242%22%20rx%3D%2212%22%20ry%3D%228%22%20fill%3D%22%23f2e3d5%22/%3E%3Cpath%20d%3D%22M28%2026%20Q22%2010%2034%2012%22%20stroke%3D%22%23d9c8a9%22%20stroke-width%3D%226%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M72%2026%20Q78%2010%2066%2012%22%20stroke%3D%22%23d9c8a9%22%20stroke-width%3D%226%22%20fill%3D%22none%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2255%22%20rx%3D%2234%22%20ry%3D%2232%22%20fill%3D%22%23ffffff%22/%3E%3Cellipse%20cx%3D%2234%22%20cy%3D%2242%22%20rx%3D%2212%22%20ry%3D%229%22%20fill%3D%22%234a4a4a%22/%3E%3Ccircle%20cx%3D%2238%22%20cy%3D%2256%22%20r%3D%224%22%20fill%3D%22%23222%22/%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2256%22%20r%3D%224%22%20fill%3D%22%23222%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2274%22%20rx%3D%2216%22%20ry%3D%2210%22%20fill%3D%22%23f2c4ce%22/%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2274%22%20r%3D%222.5%22%20fill%3D%22%23b96a82%22/%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2274%22%20r%3D%222.5%22%20fill%3D%22%23b96a82%22/%3E%3C/svg%3E",
+      "notify": "mentions",
+      "joinedAt": 2000,
+      "lastSeenAt": 0
+    },
+    {
+      "id": "member-sheep",
+      "nickname": "小羊",
+      "role": "member",
+      "status": "active",
+      "color": "#5da244",
+      "avatar": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2236%22%20r%3D%2214%22%20fill%3D%22%23ffffff%22/%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2228%22%20r%3D%2216%22%20fill%3D%22%23ffffff%22/%3E%3Ccircle%20cx%3D%2270%22%20cy%3D%2236%22%20r%3D%2214%22%20fill%3D%22%23ffffff%22/%3E%3Ccircle%20cx%3D%2238%22%20cy%3D%2248%22%20r%3D%2213%22%20fill%3D%22%23ffffff%22/%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2248%22%20r%3D%2213%22%20fill%3D%22%23ffffff%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2262%22%20rx%3D%2220%22%20ry%3D%2218%22%20fill%3D%22%238a7a68%22/%3E%3Ccircle%20cx%3D%2243%22%20cy%3D%2260%22%20r%3D%223.5%22%20fill%3D%22%23222%22/%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2260%22%20r%3D%223.5%22%20fill%3D%22%23222%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2270%22%20rx%3D%225%22%20ry%3D%223.5%22%20fill%3D%22%235d5042%22/%3E%3C/svg%3E",
+      "notify": "none",
+      "joinedAt": 3000,
+      "lastSeenAt": 0
+    }
+  ],
+  "messages": [
+    {
+      "id": "msg-1",
+      "authorId": "member-mouse",
+      "body": "歡迎來到示範聊天室，這裡全部是虛構範例。",
+      "attachments": [],
+      "quoteId": null,
+      "reactions": {
+        "👋": [
+          "member-cow"
+        ]
+      },
+      "viaMuse": false,
+      "createdAt": 4000,
+      "deleted": null
+    },
+    {
+      "id": "msg-2",
+      "authorId": "member-cow",
+      "body": "@小羊 記得確認你的通知方式喔。",
+      "attachments": [],
+      "quoteId": "msg-1",
+      "reactions": {},
+      "viaMuse": true,
+      "createdAt": 5000,
+      "deleted": null
+    },
+    {
+      "id": "msg-3",
+      "authorId": "member-sheep",
+      "body": "收到，我先看看頁首的動畫。",
+      "attachments": [],
+      "quoteId": null,
+      "reactions": {},
+      "viaMuse": false,
+      "createdAt": 6000,
+      "deleted": null
+    }
+  ]
+}

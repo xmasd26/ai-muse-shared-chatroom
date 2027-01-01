@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muse 共享聊天室</title>
+<style>
+  :root{--text:#22252b;--background:#fff;--surface:#eef1f5;
+        --headerFooter:#1d4e89;--accent:#dceeff;--muted:#5a6472}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;color:var(--text);
+       background:var(--background);display:flex;flex-direction:column;height:100dvh}
+  header{display:grid;grid-template-columns:30% 40% 30%;align-items:stretch;
+         background:var(--headerFooter);color:#fff;min-height:96px}
+  #room-name{padding:.6rem;font-weight:700;display:-webkit-box;
+             -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #stage{position:relative;overflow:hidden;background:var(--accent)}
+  .figure{position:absolute;width:56px;height:56px;transition:left 1.1s ease,top 1.1s ease;
+          pointer-events:none}
+  .figure img{width:100%;height:100%;object-fit:contain}
+  .figure .initial{width:100%;height:100%;border-radius:50%;background:#fff;
+          color:#333;display:flex;align-items:center;justify-content:center;
+          font-size:24px;font-weight:700}
+  #tags{display:flex;gap:.4rem;overflow-x:auto;align-items:center;padding:.5rem}
+  .tag{white-space:nowrap;border:0;border-radius:1rem;padding:.25rem .7rem;
+       background:#fff;color:#222;cursor:pointer}
+  .tag .bar{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;
+       margin-right:.35rem}
+  #messages{flex:1;overflow-y:auto;padding:.8rem}
+  .msg{display:flex;gap:.6rem;margin:.7rem 0;border-left:5px solid #ccc;
+       padding-left:.6rem}
+  .msg .avatar{width:40px;height:40px;flex:none}
+  .msg .avatar img{width:100%;height:100%;object-fit:contain}
+  .msg .meta{font-size:.82rem;color:var(--muted)}
+  .badge{background:var(--accent);border-radius:.4rem;padding:0 .35rem}
+  .quote{background:var(--surface);border-radius:.4rem;padding:.3rem .6rem;
+         font-size:.9rem}
+  .deleted{color:var(--muted);font-style:italic}
+  .reactions button{border:1px solid #bbb;background:var(--background);
+       border-radius:1rem;cursor:pointer}
+  .unread{text-align:center;color:var(--muted);border-top:1px dashed var(--muted);
+       margin:.8rem 0}
+  video{max-width:100%;border-radius:.5rem}
+  footer{background:var(--headerFooter);padding:.5rem}
+  #composer{display:flex;gap:.4rem;align-items:flex-end;background:var(--background);
+       border-radius:.8rem;padding:.4rem}
+  #input{flex:1;resize:none;border:0;outline:0;font:inherit;line-height:1.4;
+       max-height:2.8em;overflow-y:auto;background:transparent;color:var(--text)}
+  #preview{display:flex;gap:.4rem;flex-wrap:wrap;padding:.3rem 0}
+  #preview img{height:56px;border-radius:.4rem}
+  #settings{padding:.8rem;background:var(--surface);display:none;overflow-y:auto}
+  .swatch{display:inline-block;width:1.4rem;height:1.4rem;border-radius:.3rem;
+       border:1px solid #999;vertical-align:middle}
+</style>
+</head>
+<body>
+<header>
+  <div id="room-name"></div>
+  <div id="stage" aria-label="在線成員動畫區"></div>
+  <div id="tags" aria-label="在線標籤"></div>
+</header>
+
+<section id="settings"></section>
+<main id="messages"></main>
+
+<footer>
+  <div id="preview"></div>
+  <div id="composer">
+    <button id="plus" title="貼圖、表情或檔案">+</button>
+    <input id="file" type="file" hidden>
+    <textarea id="input" rows="1" placeholder="輸入留言…"></textarea>
+    <button id="voice" title="語音輸入">🎤</button>
+    <button id="send">送出</button>
+    <button id="gear" title="個人設定">⚙️</button>
+  </div>
+</footer>
+
+<script>
+/* Muse Shared Chatroom — core logic (reference implementation).
+ * Pure functions, no DOM. Works in browsers and Node >= 18.
+ * State shape is documented in references/state-model.md.
+ */
+(function (global) {
+  "use strict";
+
+  var MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
+  var PRESENCE_TIMEOUT_MS = 90 * 1000;
+
+  /* Fixed member color palette. Assigned without repetition until the
+   * palette is exhausted, then it cycles. */
+  var MEMBER_PALETTE = [
+    "#e05252", "#e07b39", "#d9a514", "#5da244", "#2a9d8f",
+    "#3a7bd5", "#6c5ce7", "#b052c0", "#d6528a", "#7a5c3e"
+  ];
+
+  /* Personal theme palettes: fixed swatches only, no arbitrary codes.
+   * Each swatch is a light/dark pair; remapping works per color value,
+   * so every place using that exact color changes together. */
+  var THEME_SWATCHES = [
+    { id: "ink",    light: "#22252b", dark: "#f2f3f5" },
+    { id: "paper",  light: "#ffffff", dark: "#17191d" },
+    { id: "mist",   light: "#eef1f5", dark: "#23262c" },
+    { id: "deep-blue", light: "#1d4e89", dark: "#7fb2e5" },
+    { id: "sky-blue",  light: "#dceeff", dark: "#274b73" },
+    { id: "leaf",   light: "#2e7d4f", dark: "#8fd0a8" },
+    { id: "plum",   light: "#6c3fa0", dark: "#c3a6e8" },
+    { id: "amber",  light: "#b97a12", dark: "#f0c169" },
+    { id: "rose",   light: "#c2437a", dark: "#f0a6c4" },
+    { id: "slate",  light: "#5a6472", dark: "#a7b0bc" }
+  ];
+
+  /* Default theme: maps a semantic slot to a swatch id. Header and
+   * footer share the same swatch by default, so they change together. */
+  var DEFAULT_THEME = {
+    text: "ink", background: "paper", surface: "mist",
+    headerFooter: "deep-blue", accent: "sky-blue", muted: "slate"
+  };
+
+  function fail(msg) { throw new Error(msg); }
+
+  function memberById(state, id) {
+    return state.members.find(function (m) { return m.id === id; }) || null;
+  }
+
+  function isHost(state, id) { return state.hostId === id; }
+  function isCoHost(state, id) {
+    var m = memberById(state, id);
+    return !!(m && m.role === "cohost");
+  }
+  function isAdmin(state, id) { return isHost(state, id) || isCoHost(state, id); }
+
+  function activeMembers(state) {
+    return state.members.filter(function (m) { return m.status === "active"; });
+  }
+
+  /* ---- permissions -------------------------------------------------- */
+
+  function canPost(state, id) {
+    var m = memberById(state, id);
+    return !!(m && m.status === "active");
+  }
+
+  function canDeleteMessage(state, actorId, message) {
+    if (!canPost(state, actorId) || message.deleted) return false;
+    return message.authorId === actorId || isAdmin(state, actorId);
+  }
+
+  /* Deletion label depends on who deleted, not on their role alone:
+   * deleting your own message is always "by the author", even for
+   * host/co-host. */
+  function deleteMessage(state, actorId, messageId) {
+    var message = state.messages.find(function (m) { return m.id === messageId; });
+    if (!message) fail("message not found");
+    if (!canDeleteMessage(state, actorId, message)) fail("not allowed to delete");
+    message.deleted = {
+      by: actorId,
+      kind: message.authorId === actorId ? "author" : "admin"
+    };
+    message.body = "";
+    message.attachments = [];
+    return message;
+  }
+
+  function deletionLabel(message) {
+    if (!message.deleted) return null;
+    return message.deleted.kind === "author"
+      ? "此留言已由留言者刪除"
+      : "此留言已被管理員刪除";
+  }
+
+  function canRemoveMember(state, actorId, targetId) {
+    if (!isAdmin(state, actorId)) return false;
+    if (targetId === state.hostId) return false;      // host cannot be removed
+    if (actorId === targetId) return false;
+    if (isCoHost(state, targetId) && !isHost(state, actorId)) return false;
+    return true;
+  }
+
+  function removeMember(state, actorId, targetId) {
+    if (!canRemoveMember(state, actorId, targetId)) fail("not allowed to remove");
+    var m = memberById(state, targetId);
+    m.status = "removed";   // old messages, nickname and avatar are kept
+    return m;
+  }
+
+  function reinviteMember(state, actorId, targetId) {
+    if (!isHost(state, actorId)) fail("only the host can re-invite");
+    var m = memberById(state, targetId);
+    if (!m) fail("member not found");
+    m.status = "active";
+    return m;
+  }
+
+  function renameRoom(state, actorId, name) {
+    if (!isAdmin(state, actorId)) fail("only host/co-host can rename the room");
+    if (!name || !name.trim()) fail("room name must not be empty");
+    state.name = name.trim();
+    return state.name;
+  }
+
+  /* Only the host designates co-hosts. A co-host cannot appoint
+   * another co-host or take over sharing the space. */
+  function setCoHost(state, actorId, targetId, enabled) {
+    if (!isHost(state, actorId)) fail("only the host can designate co-hosts");
+    var m = memberById(state, targetId);
+    if (!m || targetId === state.hostId) fail("invalid co-host target");
+    m.role = enabled ? "cohost" : "member";
+    return m;
+  }
+
+  /* ---- nicknames ---------------------------------------------------- */
+
+  function setNickname(state, memberId, nickname) {
+    var name = (nickname || "").trim();
+    if (!name) fail("nickname must not be empty");
+    var clash = state.members.some(function (m) {
+      return m.id !== memberId && m.nickname === name;
+    });
+    if (clash) fail("nickname already in use");
+    var m = memberById(state, memberId);
+    if (!m) fail("member not found");
+    m.nickname = name;  // old messages render the current nickname
+    return m;
+  }
+
+  /* Online tags: self first, labelled "我是<nickname>"; others plain. */
+  function onlineTags(state, selfId, now) {
+    var online = activeMembers(state).filter(function (m) {
+      return isOnline(m, now);
+    });
+    online.sort(function (a, b) {
+      if (a.id === selfId) return -1;
+      if (b.id === selfId) return 1;
+      return a.joinedAt - b.joinedAt;
+    });
+    return online.map(function (m) {
+      return {
+        id: m.id,
+        label: m.id === selfId ? "我是" + m.nickname : m.nickname,
+        color: m.color,
+        role: m.id === state.hostId ? "host" : (m.role || "member")
+      };
+    });
+  }
+
+  /* ---- presence ----------------------------------------------------- */
+
+  function isOnline(member, now) {
+    return member.status === "active" &&
+      typeof member.lastSeenAt === "number" &&
+      (now - member.lastSeenAt) <= PRESENCE_TIMEOUT_MS;
+  }
+
+  /* One identity per Muse account/connection: multiple devices update
+   * the same member record, so there is one tag and one figure. */
+  function touchPresence(state, memberId, now) {
+    var m = memberById(state, memberId);
+    if (m && m.status === "active") m.lastSeenAt = now;
+    return m;
+  }
+
+  /* ---- member colors ------------------------------------------------ */
+
+  /* mode "fixed": keep the color already assigned to the member.
+   * mode "random": reassign on each entry. Within one assignment round
+   * colors do not repeat until the palette is exhausted. */
+  function assignColors(state, mode, rng) {
+    rng = rng || Math.random;
+    var members = activeMembers(state);
+    if (mode === "fixed") {
+      var used = {};
+      members.forEach(function (m) { if (m.color) used[m.color] = true; });
+      members.forEach(function (m) {
+        if (!m.color) {
+          m.color = MEMBER_PALETTE.find(function (c) { return !used[c]; }) ||
+            MEMBER_PALETTE[members.indexOf(m) % MEMBER_PALETTE.length];
+          used[m.color] = true;
+        }
+      });
+    } else if (mode === "random") {
+      var pool = MEMBER_PALETTE.slice();
+      for (var i = pool.length - 1; i > 0; i--) {  // Fisher-Yates
+        var j = Math.floor(rng() * (i + 1));
+        var t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+      }
+      members.forEach(function (m, idx) {
+        m.color = pool[idx % pool.length];
+      });
+    } else {
+      fail("unknown color mode: " + mode);
+    }
+    return members.map(function (m) { return { id: m.id, color: m.color }; });
+  }
+
+  /* ---- personal theme ----------------------------------------------- */
+
+  function swatchById(id) {
+    return THEME_SWATCHES.find(function (s) { return s.id === id; }) || null;
+  }
+
+  /* Resolve a member's theme to concrete colors for a mode.
+   * Remapping is per swatch (per color value): every slot using the
+   * same swatch changes together; deep blue and sky blue are separate
+   * swatches and change separately. Light/dark are paired. */
+  function resolveTheme(theme, mode) {
+    var merged = Object.assign({}, DEFAULT_THEME, theme || {});
+    var out = {};
+    Object.keys(merged).forEach(function (slot) {
+      var sw = swatchById(merged[slot]);
+      if (!sw) fail("unknown swatch: " + merged[slot]);
+      out[slot] = mode === "dark" ? sw.dark : sw.light;
+    });
+    return out;
+  }
+
+  function remapSwatch(theme, fromSwatchId, toSwatchId) {
+    if (!swatchById(toSwatchId)) fail("only fixed swatches can be chosen");
+    var merged = Object.assign({}, DEFAULT_THEME, theme || {});
+    Object.keys(merged).forEach(function (slot) {
+      if (merged[slot] === fromSwatchId) merged[slot] = toSwatchId;
+    });
+    return merged;
+  }
+
+  /* Where each swatch is roughly used, for the settings UI. */
+  function themeUsage(theme) {
+    var merged = Object.assign({}, DEFAULT_THEME, theme || {});
+    var usage = {};
+    Object.keys(merged).forEach(function (slot) {
+      (usage[merged[slot]] = usage[merged[slot]] || []).push(slot);
+    });
+    return usage;
+  }
+
+  /* ---- random animation --------------------------------------------- */
+
+  /* True randomness per figure: independent timers, independent draws
+   * for position and image/pose. No fixed rotation, no small cycle of
+   * preset positions. rng must return [0,1); default uses
+   * crypto.getRandomValues when available. */
+  function defaultRng() {
+    if (global.crypto && global.crypto.getRandomValues) {
+      var buf = new Uint32Array(1);
+      global.crypto.getRandomValues(buf);
+      return buf[0] / 4294967296;
+    }
+    return Math.random();
+  }
+
+  function randomPlacement(rng, poseCount) {
+    rng = rng || defaultRng;
+    return {
+      x: rng(),                    // 0..1 across the animation area
+      y: rng(),                    // 0..1 down the animation area
+      pose: Math.floor(rng() * Math.max(1, poseCount || 1)),
+      flip: rng() < 0.5,
+      nextDelayMs: 1200 + Math.floor(rng() * 3800)  // own timer per figure
+    };
+  }
+
+  /* ---- messages ----------------------------------------------------- */
+
+  function validateAttachment(file) {
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      fail("attachment exceeds 8MB limit");
+    }
+    return true;
+  }
+
+  function postMessage(state, authorId, input) {
+    if (!canPost(state, authorId)) fail("not an active member");
+    var attachments = input.attachments || [];
+    attachments.forEach(validateAttachment);
+    if (!input.body && attachments.length === 0) fail("empty message");
+    var message = {
+      id: input.id,
+      authorId: authorId,
+      body: input.body || "",
+      attachments: attachments,
+      quoteId: input.quoteId || null,
+      reactions: {},
+      viaMuse: !!input.viaMuse,       // posted by the member's Muse
+      createdAt: input.createdAt,
+      deleted: null
+      // No edit support by design.
+    };
+    state.messages.push(message);
+    return message;
+  }
+
+  function toggleReaction(state, memberId, messageId, emoji) {
+    if (!canPost(state, memberId)) fail("not an active member");
+    var message = state.messages.find(function (m) { return m.id === messageId; });
+    if (!message || message.deleted) fail("message not available");
+    var list = message.reactions[emoji] || (message.reactions[emoji] = []);
+    var idx = list.indexOf(memberId);
+    if (idx >= 0) list.splice(idx, 1); else list.push(memberId);
+    if (list.length === 0) delete message.reactions[emoji];
+    return message.reactions;
+  }
+
+  /* Quote rendering: a deleted quoted message shows only its label. */
+  function quotePreview(state, message) {
+    if (!message.quoteId) return null;
+    var quoted = state.messages.find(function (m) { return m.id === message.quoteId; });
+    if (!quoted) return { deletedLabel: "此留言已不存在" };
+    if (quoted.deleted) return { deletedLabel: deletionLabel(quoted) };
+    var author = memberById(state, quoted.authorId);
+    return { authorNickname: author ? author.nickname : "",
+             body: quoted.body };
+  }
+
+  function visibleHistory(state, memberId) {
+    var m = memberById(state, memberId);
+    if (!m) return [];
+    if (state.newMembersSeeHistory || memberId === state.hostId) {
+      return state.messages.slice();
+    }
+    return state.messages.filter(function (msg) {
+      return msg.createdAt >= m.joinedAt;
+    });
+  }
+
+  function unreadDividerIndex(messages, lastReadMessageId) {
+    if (!lastReadMessageId) return messages.length ? 0 : -1;
+    var idx = messages.findIndex(function (m) { return m.id === lastReadMessageId; });
+    if (idx < 0 || idx === messages.length - 1) return -1;
+    return idx + 1;
+  }
+
+  /* ---- notifications -------------------------------------------------- */
+
+  /* Decided by each member's own Muse checking the room; this is not
+   * real-time push. Joining the room never notifies. */
+  function shouldNotify(member, message, state) {
+    if (!member || member.status !== "active") return false;
+    if (message.authorId === member.id) return false;
+    var pref = member.notify || "mentions";
+    if (pref === "none") return false;
+    if (pref === "all") return true;
+    if (pref === "mentions") {
+      return (message.body || "").indexOf("@" + member.nickname) >= 0;
+    }
+    return false;
+  }
+
+  var api = {
+    MAX_ATTACHMENT_BYTES: MAX_ATTACHMENT_BYTES,
+    PRESENCE_TIMEOUT_MS: PRESENCE_TIMEOUT_MS,
+    MEMBER_PALETTE: MEMBER_PALETTE,
+    THEME_SWATCHES: THEME_SWATCHES,
+    DEFAULT_THEME: DEFAULT_THEME,
+    memberById: memberById, isHost: isHost, isCoHost: isCoHost,
+    isAdmin: isAdmin, activeMembers: activeMembers,
+    canPost: canPost, canDeleteMessage: canDeleteMessage,
+    deleteMessage: deleteMessage, deletionLabel: deletionLabel,
+    canRemoveMember: canRemoveMember, removeMember: removeMember,
+    reinviteMember: reinviteMember, renameRoom: renameRoom,
+    setCoHost: setCoHost, setNickname: setNickname,
+    onlineTags: onlineTags, isOnline: isOnline,
+    touchPresence: touchPresence, assignColors: assignColors,
+    resolveTheme: resolveTheme, remapSwatch: remapSwatch,
+    themeUsage: themeUsage, randomPlacement: randomPlacement,
+    validateAttachment: validateAttachment, postMessage: postMessage,
+    toggleReaction: toggleReaction, quotePreview: quotePreview,
+    visibleHistory: visibleHistory,
+    unreadDividerIndex: unreadDividerIndex, shouldNotify: shouldNotify
+  };
+
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  global.ChatroomCore = api;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+"use strict";
+const DEMO = {
+  "name": "示範聊天室",
+  "hostId": "member-mouse",
+  "colorMode": "fixed",
+  "newMembersSeeHistory": true,
+  "members": [
+    {
+      "id": "member-mouse",
+      "nickname": "小鼠",
+      "role": "member",
+      "status": "active",
+      "color": "#e05252",
+      "avatar": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ccircle%20cx%3D%2228%22%20cy%3D%2228%22%20r%3D%2216%22%20fill%3D%22%23b8bcc4%22/%3E%3Ccircle%20cx%3D%2272%22%20cy%3D%2228%22%20r%3D%2216%22%20fill%3D%22%23b8bcc4%22/%3E%3Ccircle%20cx%3D%2228%22%20cy%3D%2228%22%20r%3D%228%22%20fill%3D%22%23f2c4ce%22/%3E%3Ccircle%20cx%3D%2272%22%20cy%3D%2228%22%20r%3D%228%22%20fill%3D%22%23f2c4ce%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2258%22%20rx%3D%2234%22%20ry%3D%2230%22%20fill%3D%22%23c9ccd4%22/%3E%3Ccircle%20cx%3D%2238%22%20cy%3D%2254%22%20r%3D%224%22%20fill%3D%22%23222%22/%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2254%22%20r%3D%224%22%20fill%3D%22%23222%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2268%22%20rx%3D%226%22%20ry%3D%224%22%20fill%3D%22%23e58aa0%22/%3E%3C/svg%3E",
+      "notify": "all",
+      "joinedAt": 1000,
+      "lastSeenAt": 0
+    },
+    {
+      "id": "member-cow",
+      "nickname": "阿牛",
+      "role": "cohost",
+      "status": "active",
+      "color": "#3a7bd5",
+      "avatar": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2218%22%20cy%3D%2242%22%20rx%3D%2212%22%20ry%3D%228%22%20fill%3D%22%23f2e3d5%22/%3E%3Cellipse%20cx%3D%2282%22%20cy%3D%2242%22%20rx%3D%2212%22%20ry%3D%228%22%20fill%3D%22%23f2e3d5%22/%3E%3Cpath%20d%3D%22M28%2026%20Q22%2010%2034%2012%22%20stroke%3D%22%23d9c8a9%22%20stroke-width%3D%226%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M72%2026%20Q78%2010%2066%2012%22%20stroke%3D%22%23d9c8a9%22%20stroke-width%3D%226%22%20fill%3D%22none%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2255%22%20rx%3D%2234%22%20ry%3D%2232%22%20fill%3D%22%23ffffff%22/%3E%3Cellipse%20cx%3D%2234%22%20cy%3D%2242%22%20rx%3D%2212%22%20ry%3D%229%22%20fill%3D%22%234a4a4a%22/%3E%3Ccircle%20cx%3D%2238%22%20cy%3D%2256%22%20r%3D%224%22%20fill%3D%22%23222%22/%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2256%22%20r%3D%224%22%20fill%3D%22%23222%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2274%22%20rx%3D%2216%22%20ry%3D%2210%22%20fill%3D%22%23f2c4ce%22/%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2274%22%20r%3D%222.5%22%20fill%3D%22%23b96a82%22/%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2274%22%20r%3D%222.5%22%20fill%3D%22%23b96a82%22/%3E%3C/svg%3E",
+      "notify": "mentions",
+      "joinedAt": 2000,
+      "lastSeenAt": 0
+    },
+    {
+      "id": "member-sheep",
+      "nickname": "小羊",
+      "role": "member",
+      "status": "active",
+      "color": "#5da244",
+      "avatar": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2236%22%20r%3D%2214%22%20fill%3D%22%23ffffff%22/%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2228%22%20r%3D%2216%22%20fill%3D%22%23ffffff%22/%3E%3Ccircle%20cx%3D%2270%22%20cy%3D%2236%22%20r%3D%2214%22%20fill%3D%22%23ffffff%22/%3E%3Ccircle%20cx%3D%2238%22%20cy%3D%2248%22%20r%3D%2213%22%20fill%3D%22%23ffffff%22/%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2248%22%20r%3D%2213%22%20fill%3D%22%23ffffff%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2262%22%20rx%3D%2220%22%20ry%3D%2218%22%20fill%3D%22%238a7a68%22/%3E%3Ccircle%20cx%3D%2243%22%20cy%3D%2260%22%20r%3D%223.5%22%20fill%3D%22%23222%22/%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2260%22%20r%3D%223.5%22%20fill%3D%22%23222%22/%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2270%22%20rx%3D%225%22%20ry%3D%223.5%22%20fill%3D%22%235d5042%22/%3E%3C/svg%3E",
+      "notify": "none",
+      "joinedAt": 3000,
+      "lastSeenAt": 0
+    }
+  ],
+  "messages": [
+    {
+      "id": "msg-1",
+      "authorId": "member-mouse",
+      "body": "歡迎來到示範聊天室，這裡全部是虛構範例。",
+      "attachments": [],
+      "quoteId": null,
+      "reactions": {
+        "👋": [
+          "member-cow"
+        ]
+      },
+      "viaMuse": false,
+      "createdAt": 4000,
+      "deleted": null
+    },
+    {
+      "id": "msg-2",
+      "authorId": "member-cow",
+      "body": "@小羊 記得確認你的通知方式喔。",
+      "attachments": [],
+      "quoteId": "msg-1",
+      "reactions": {},
+      "viaMuse": true,
+      "createdAt": 5000,
+      "deleted": null
+    },
+    {
+      "id": "msg-3",
+      "authorId": "member-sheep",
+      "body": "收到，我先看看頁首的動畫。",
+      "attachments": [],
+      "quoteId": null,
+      "reactions": {},
+      "viaMuse": false,
+      "createdAt": 6000,
+      "deleted": null
+    }
+  ]
+};
+const core = window.ChatroomCore;
+
+/* State adapter: this reference build keeps state in localStorage for
+ * demonstration. A production Space must replace loadState/saveState
+ * with the Space's shared state actions so every member sees the same
+ * room. Identity (selfId) must come from the member's Muse
+ * account/connection, never from a self-typed nickname. */
+const KEY = "muse-shared-chatroom-demo";
+let state = loadState();
+let selfId = localStorage.getItem(KEY + ":self") || state.hostId;
+let pendingFiles = [];
+let quoteId = null;
+const timers = new Map();
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && saved.members) return saved;
+  } catch (e) { /* fall through to demo */ }
+  const demo = JSON.parse(JSON.stringify(DEMO));
+  const now = Date.now();
+  demo.members.forEach((m) => { m.lastSeenAt = now; });
+  demo.messages.forEach((m, i) => { m.createdAt = now - (3 - i) * 60000; });
+  return demo;
+}
+function saveState() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g,
+    (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+function avatarHtml(member, cls) {
+  if (member.avatar) return `<img class="${cls||""}" src="${member.avatar}" alt="">`;
+  const initial = esc((member.nickname || "?").slice(0, 1));
+  return `<div class="initial">${initial}</div>`;
+}
+function self() { return core.memberById(state, selfId); }
+
+/* ---- header: name / animation / tags (30% / 40% / 30%) ------------- */
+function renderHeader() {
+  document.getElementById("room-name").textContent = state.name;
+  const now = Date.now();
+  const tags = core.onlineTags(state, selfId, now);
+  document.getElementById("tags").innerHTML = tags.map((t) =>
+    `<button class="tag" data-id="${t.id}">
+       <span class="bar" style="background:${t.color}"></span>${esc(t.label)}
+       ${t.role !== "member" ? `<span class="badge">${t.role === "host" ? "Host" : "co-host"}</span>` : ""}
+     </button>`).join("");
+  document.querySelectorAll("#tags .tag").forEach((el) => {
+    el.addEventListener("click", () => {
+      if (el.dataset.id !== selfId) return;
+      const name = prompt("修改暱稱", self().nickname);
+      if (!name) return;
+      try { core.setNickname(state, selfId, name); saveState(); render(); }
+      catch (e) { alert("暱稱不可重複或空白。"); }
+    });
+  });
+  syncFigures(tags.map((t) => t.id));
+}
+
+/* Figures: only online members, fixed size (crowded is fine, no cap,
+ * no shrinking). Each figure has its own timer and draws its own
+ * random position and pose every time. */
+function syncFigures(onlineIds) {
+  const stage = document.getElementById("stage");
+  const wanted = new Set(onlineIds);
+  for (const [id, timer] of timers) {
+    if (!wanted.has(id)) {
+      clearTimeout(timer);
+      timers.delete(id);
+      stage.querySelector(`[data-figure="${id}"]`)?.remove();
+    }
+  }
+  onlineIds.forEach((id) => {
+    if (timers.has(id)) return;
+    const member = core.memberById(state, id);
+    const el = document.createElement("div");
+    el.className = "figure";
+    el.dataset.figure = id;
+    el.innerHTML = avatarHtml(member);
+    stage.appendChild(el);
+    const move = () => {
+      const p = core.randomPlacement(undefined, 3);
+      el.style.left = `calc(${p.x * 100}% - 28px)`;
+      el.style.top = `calc(${p.y * 100}% - 28px)`;
+      el.style.transform =
+        `scaleX(${p.flip ? -1 : 1}) rotate(${[-6, 0, 6][p.pose]}deg)`;
+      timers.set(id, setTimeout(move, p.nextDelayMs));
+    };
+    move();
+  });
+}
+
+/* ---- messages ------------------------------------------------------- */
+function renderMessages() {
+  const box = document.getElementById("messages");
+  const lastRead = localStorage.getItem(KEY + ":lastRead:" + selfId);
+  const divider = core.unreadDividerIndex(state.messages, lastRead);
+  box.innerHTML = state.messages.map((m, i) => {
+    const author = core.memberById(state, m.authorId);
+    const quote = core.quotePreview(state, m);
+    const role = m.authorId === state.hostId ? "Host"
+      : (author && author.role === "cohost" ? "co-host" : "");
+    const attachments = (m.attachments || []).map((a) => {
+      if (!a.url) return `<div>📎 ${esc(a.name)}</div>`;
+      if ((a.type || "").startsWith("video/"))
+        return `<video src="${a.url}" controls muted playsinline></video>`;
+      if ((a.type || "").startsWith("image/"))
+        return `<img src="${a.url}" alt="${esc(a.name)}" style="max-width:100%">`;
+      return `<div>📎 ${esc(a.name)}</div>`;
+    }).join("");
+    const reactions = Object.entries(m.reactions || {}).map(([emoji, ids]) =>
+      `<button data-react="${m.id}" data-emoji="${emoji}">${emoji} ${ids.length}</button>`
+    ).join(" ");
+    return `${i === divider ? '<div class="unread">未讀留言</div>' : ""}
+    <div class="msg" style="border-left-color:${author ? author.color : "#ccc"}">
+      <div class="avatar">${author ? avatarHtml(author) : ""}</div>
+      <div>
+        <div class="meta"><strong>${esc(author ? author.nickname : "")}</strong>
+          ${role ? `<span class="badge">${role}</span>` : ""}
+          ${m.viaMuse ? '<span class="badge">Muse 轉達</span>' : ""}
+          ${new Date(m.createdAt).toLocaleString()}</div>
+        ${quote ? `<div class="quote">${quote.deletedLabel
+            ? `<span class="deleted">${esc(quote.deletedLabel)}</span>`
+            : `<strong>${esc(quote.authorNickname)}</strong> ${esc(quote.body)}`}</div>` : ""}
+        ${m.deleted
+          ? `<div class="deleted">${esc(core.deletionLabel(m))}</div>`
+          : `<div>${esc(m.body)}</div>${attachments}`}
+        <div class="reactions">${reactions}
+          <button data-reply="${m.id}">引用回覆</button>
+          <button data-react="${m.id}" data-emoji="❤️">❤️</button>
+          ${core.canDeleteMessage(state, selfId, m)
+            ? `<button data-delete="${m.id}">刪除</button>` : ""}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-delete]").forEach((el) =>
+    el.addEventListener("click", () => {
+      core.deleteMessage(state, selfId, el.dataset.delete);
+      saveState(); render();
+    }));
+  box.querySelectorAll("[data-reply]").forEach((el) =>
+    el.addEventListener("click", () => {
+      quoteId = el.dataset.reply;
+      document.getElementById("input").focus();
+    }));
+  box.querySelectorAll("[data-react]").forEach((el) =>
+    el.addEventListener("click", () => {
+      core.toggleReaction(state, selfId, el.dataset.react, el.dataset.emoji);
+      saveState(); render();
+    }));
+  observeVideos(box);
+  const last = state.messages[state.messages.length - 1];
+  if (last) localStorage.setItem(KEY + ":lastRead:" + selfId, last.id);
+}
+
+/* Videos: muted autoplay when scrolled into view, controls kept,
+ * and a manual pause is respected (no forced replay). */
+function observeVideos(box) {
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      const video = entry.target;
+      if (entry.isIntersecting && !video.dataset.manualPause) {
+        video.muted = true;
+        video.play().catch(() => {});
+      } else if (!entry.isIntersecting) {
+        video.pause();
+      }
+    });
+  }, { threshold: 0.5 });
+  box.querySelectorAll("video").forEach((video) => {
+    video.addEventListener("pause", () => {
+      if (!video.ended) video.dataset.manualPause = "1";
+    });
+    observer.observe(video);
+  });
+}
+
+/* ---- personal settings ---------------------------------------------- */
+function renderSettings() {
+  const panel = document.getElementById("settings");
+  const me = self();
+  const mode = localStorage.getItem(KEY + ":mode:" + selfId) || "light";
+  const theme = JSON.parse(localStorage.getItem(KEY + ":theme:" + selfId) || "{}");
+  const usage = core.themeUsage(theme);
+  const slotNames = { text: "文字", background: "背景", surface: "區塊底色",
+    headerFooter: "頁首與頁尾", accent: "強調底色", muted: "次要文字" };
+  panel.innerHTML = `
+    <h3>個人設定（只影響你自己）</h3>
+    <label>顯示模式
+      <select id="mode">
+        <option value="light" ${mode === "light" ? "selected" : ""}>淺色</option>
+        <option value="dark" ${mode === "dark" ? "selected" : ""}>深色</option>
+      </select></label>
+    <label>通知方式
+      <select id="notify">
+        <option value="all" ${me.notify === "all" ? "selected" : ""}>所有新留言</option>
+        <option value="mentions" ${me.notify === "mentions" ? "selected" : ""}>只通知被 @</option>
+        <option value="none" ${me.notify === "none" ? "selected" : ""}>不通知</option>
+      </select></label>
+    <p>配色只能選固定色票；調整單位是同一個顏色，同色處一起換，
+       深／淺模式成對更換。</p>
+    ${core.THEME_SWATCHES.filter((s) => usage[s.id]).map((s) => `
+      <div>
+        <span class="swatch" style="background:${mode === "dark" ? s.dark : s.light}"></span>
+        ${s.id}（用於：${usage[s.id].map((slot) => slotNames[slot]).join("、")}）
+        <select data-remap="${s.id}">
+          ${core.THEME_SWATCHES.map((o) =>
+            `<option value="${o.id}" ${o.id === s.id ? "selected" : ""}>${o.id}</option>`).join("")}
+        </select>
+      </div>`).join("")}
+    <button id="theme-reset">回預設配色</button>
+    <hr>
+    <label>示範用身分切換（正式版身分綁 Muse 帳號／連線，不可自選）
+      <select id="demo-self">
+        ${state.members.map((m) =>
+          `<option value="${m.id}" ${m.id === selfId ? "selected" : ""}>${esc(m.nickname)}</option>`).join("")}
+      </select></label>`;
+  panel.querySelector("#mode").addEventListener("change", (e) => {
+    localStorage.setItem(KEY + ":mode:" + selfId, e.target.value);
+    applyTheme(); renderSettings();
+  });
+  panel.querySelector("#notify").addEventListener("change", (e) => {
+    me.notify = e.target.value; saveState();
+  });
+  panel.querySelectorAll("[data-remap]").forEach((el) =>
+    el.addEventListener("change", () => {
+      const next = core.remapSwatch(theme, el.dataset.remap, el.value);
+      localStorage.setItem(KEY + ":theme:" + selfId, JSON.stringify(next));
+      applyTheme(); renderSettings();
+    }));
+  panel.querySelector("#theme-reset").addEventListener("click", () => {
+    localStorage.removeItem(KEY + ":theme:" + selfId);
+    applyTheme(); renderSettings();
+  });
+  panel.querySelector("#demo-self").addEventListener("change", (e) => {
+    selfId = e.target.value;
+    localStorage.setItem(KEY + ":self", selfId);
+    render();
+  });
+}
+
+function applyTheme() {
+  const mode = localStorage.getItem(KEY + ":mode:" + selfId) || "light";
+  const theme = JSON.parse(localStorage.getItem(KEY + ":theme:" + selfId) || "{}");
+  const colors = core.resolveTheme(theme, mode);
+  const root = document.documentElement.style;
+  Object.entries(colors).forEach(([slot, value]) =>
+    root.setProperty("--" + slot, value));
+}
+
+/* ---- composer -------------------------------------------------------- */
+const input = document.getElementById("input");
+input.addEventListener("input", () => {
+  input.rows = 1;
+  const line = parseFloat(getComputedStyle(input).lineHeight) || 22;
+  input.rows = Math.min(2, Math.max(1, Math.ceil(input.scrollHeight / line)));
+});
+
+document.getElementById("plus").addEventListener("click", () => {
+  const choice = prompt("輸入表情／貼圖文字，或留空選擇檔案", "😀");
+  if (choice) { input.value += choice; input.dispatchEvent(new Event("input")); }
+  else document.getElementById("file").click();
+});
+
+document.getElementById("file").addEventListener("change", (e) => {
+  for (const file of e.target.files) {
+    try { core.validateAttachment(file); }
+    catch (err) { alert(`「${file.name}」超過 8MB 上限。`); continue; }
+    pendingFiles.push({ name: file.name, size: file.size, type: file.type,
+                        url: URL.createObjectURL(file) });
+  }
+  renderPreview();
+});
+
+function renderPreview() {
+  document.getElementById("preview").innerHTML = pendingFiles.map((f) =>
+    (f.type || "").startsWith("image/")
+      ? `<img src="${f.url}" alt="${esc(f.name)}">`
+      : `<span>📎 ${esc(f.name)}</span>`).join("");
+}
+
+document.getElementById("voice").addEventListener("click", () => {
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Rec) { alert("此裝置／瀏覽器不支援語音輸入。"); return; }
+  const rec = new Rec();
+  rec.lang = "zh-TW";
+  rec.onresult = (e) => {
+    input.value += e.results[0][0].transcript;
+    input.dispatchEvent(new Event("input"));
+  };
+  rec.start();
+});
+
+document.getElementById("send").addEventListener("click", () => {
+  try {
+    core.postMessage(state, selfId, {
+      id: "msg-" + Date.now() + "-" + Math.floor(Math.random() * 1e6),
+      body: input.value.trim(),
+      attachments: pendingFiles,
+      quoteId,
+      createdAt: Date.now()
+    });
+  } catch (e) { alert(e.message); return; }
+  input.value = ""; pendingFiles = []; quoteId = null;
+  renderPreview(); saveState(); render();
+});
+
+document.getElementById("gear").addEventListener("click", () => {
+  const panel = document.getElementById("settings");
+  panel.style.display = panel.style.display === "block" ? "none" : "block";
+  if (panel.style.display === "block") renderSettings();
+});
+
+function render() {
+  applyTheme();
+  renderHeader();
+  renderMessages();
+}
+
+/* Presence heartbeat: opening or recent activity counts as online. */
+setInterval(() => {
+  core.touchPresence(state, selfId, Date.now());
+  saveState();
+  renderHeader();
+}, 30000);
+core.touchPresence(state, selfId, Date.now());
+render();
+</script>
+</body>
+</html>
