@@ -143,6 +143,8 @@ node --test tests/test_core.mjs
 ```
 
 測試結果與已知限制見 [TEST-REPORT.md](TEST-REPORT.md)。
+改版紀錄見 [CHANGELOG.md](CHANGELOG.md)，各版下載見
+[Releases](https://github.com/xmasd26/ai-muse-shared-chatroom/releases)。
 
 ## 製作與聲明
 
