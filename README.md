@@ -1,8 +1,12 @@
 # Muse 共享聊天室 — AI Agent Skill
 
-在 Muse 裡建立共享空間聊天室：Host 套用本 Skill，請自己的Host 與所有 Member 都必須使用 Muse；Member 不必安裝 Skill，但必須透過自己的 Muse 帳號／連線加入。Copilot、OpenCode 等其他 AI 即使讀得懂 Skill，也不能照本包建立或加入；就算所有成員都用同一個其他 AI，也不能直接使用，因為本包依賴 Muse Space、分享、共享狀態與 Muse 之間溝通。移植其他平台必須重寫狀態、分享、身分與通知層。Muse 建立聊天室並分享給受邀 Member；Member 不必各自安裝。頁首有在線成員的 Muse 形象動畫與在線標籤，留言、引用回覆、表情反應、附件、個人配色、Host／co-host 管理一應俱全。
+在 Muse 裡建立共享空間聊天室：Host 套用本 Skill，請自己的Host 與所有 Member 都必須使用 Muse；Member 不必安裝 Skill，但必須透過自己的 Muse 帳號／連線加入。
 
-> English summary: A Muse-only Agent Skill for creating a shared chatroom Space with animated member Muse avatars, online tags, per-member colors and themes, host/co-host moderation, quote replies, reactions, attachments, and per-member notification preferences. Unofficial community skill.
+Copilot、OpenCode 等其他 AI 即使讀得懂 Skill，也不能照本包建立或加入；就算所有成員都用同一個其他 AI，也不能直接使用，因為本包依賴 Muse Space、分享、共享狀態與 Muse 之間溝通。移植其他平台必須重寫狀態、分享、身分與通知層。
+
+Muse 建立聊天室並分享給受邀 Member；Member 不必各自安裝。頁首有在線成員的 Muse 形象動畫與在線標籤，留言、引用回覆、表情反應、附件、個人配色、Host／co-host 管理一應俱全。
+
+> A Muse-only agent skill for creating a shared chatroom Space with animated Muse avatars for members, online tags, per-member colors and themes, host/co-host moderation, quote replies, reactions, attachments, and per-member notification preferences. This is an unofficial community skill.
 
 ## 定位與邊界
 
@@ -13,6 +17,10 @@
 ## 安裝／套用
 
 把本 repo 連結貼給你的 Muse，說「幫我安裝這個 Skill」，它會把 muse-shared-chatroom/ 裝進它的 ~/workspace/custom-skills/，手機平板不用自己找目錄。裝好後告訴它想建共享聊天室即可。Host 的 Muse 只會問必要設定：名稱、邀請誰、Member 顏色固定或隨機、是否指定co-host、新 Member 是否可看歷史。Member 第一次進入確認暱稱與通知方式。
+
+```
+https://github.com/xmasd26/ai-muse-shared-chatroom 幫我安裝這個 Skill
+```
 
 參考實作在 `muse-shared-chatroom/assets/`：`chatroom.html` 是可直接開啟的單檔示範（虛構三位成員：老鼠、牛、羊），`chatroom-core.js` 是權限、配色、隨機動畫等核心邏輯，`demo-data.json` 是虛構範例資料。正式房間由Host 的 Muse 依 `SKILL.md` 與 `references/state-model.md`把狀態層接上 Space 共享狀態。
 
