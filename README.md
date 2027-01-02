@@ -1,8 +1,10 @@
 # Muse 共享聊天室 — AI Agent Skill
 
-在 Muse 裡建立共享空間聊天室：Host 套用本 Skill，請自己的 Muse 建立聊天室並分享給受邀 Member。頁首有在線成員的 Muse 形象動畫與在線標籤，留言、引用回覆、表情反應、附件、個人配色、Host／co-host 管理一應俱全。
+在 Muse 裡建立共享空間聊天室：Host 套用本 Skill，請自己的
 
 Host 與所有 Member 都必須使用 Muse；Member 不必安裝 Skill，但必須透過自己的 Muse 帳號／連線加入。Copilot、OpenCode 等其他 AI 即使讀得懂 Skill，也不能照本包建立或加入；就算所有成員都用同一個其他 AI，也不能直接使用，因為本包依賴 Muse Space、分享、共享狀態與 Muse 之間溝通。移植其他平台必須重寫狀態、分享、身分與通知層。
+
+Muse 建立聊天室並分享給受邀 Member；Member 不必各自安裝。頁首有在線成員的 Muse 形象動畫與在線標籤，留言、引用回覆、表情反應、附件、個人配色、Host／co-host 管理一應俱全。
 
 > English summary: A Muse-only Agent Skill for creating a shared chatroom Space with animated member Muse avatars, online tags, per-member colors and themes, host/co-host moderation, quote replies, reactions, attachments, and per-member notification preferences. Unofficial community skill.
 
@@ -70,7 +72,7 @@ AI：
 | Claude | Free／Pro／Max／Ultra／Team／Enterprise 可在 Customize > Skills 上傳自己的 Skill（需開啟 Code execution and file creation；Enterprise 需組織管理員啟用） | [Use skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude) |
 | Copilot | Skills 只給 Microsoft Copilot (Premium)，免費／Copilot Chat (Basic) 沒有 Skill 入口；Premium 才有上傳 SKILL.md／zip | [Create and edit skills with Copilot](https://support.microsoft.com/en-us/microsoft-365-copilot/create-edit-skills-copilot)、[Build Skills for Microsoft 365 Copilot Chat](https://learn.microsoft.com/en-us/plugins/build-copilot-chat-skills) |
 | Gemini | Gemini web app Skills 頁上傳 SKILL.md／資料夾／zip（總計 100 MB／100 檔，SKILL.md 上限 10 MB）；手機 app 可用、不可上傳匯入 | [Create & manage skills for Gemini Apps](https://support.google.com/gemini/answer/17094296?hl=en&co=GENIE.Platform%3DAndroid) |
-| Grok | 官方 Skills 文件目前是 Grok Build（原 Cursor）的 Agent Skills（見下方 Cursor）；Grok 聊天本體未查到上傳 Skill 的官方入口 | [Skills · Grok Help](https://grok.com/help/customization/skills) |
+| Grok | 官方 Skills 文件目前是 Grok Build（原 Cursor）的 Agent Skills（見下方 Grok Build）；Grok 聊天本體未查到上傳 Skill 的官方入口 | [Skills · Grok Help](https://grok.com/help/customization/skills) |
 | Muse | 把 repo 連結貼給 Muse，說「幫我安裝這個 Skill」，它放進自己工作區 `~/workspace/custom-skills/muse-shared-chatroom/`；手機、平板直接這樣講即可 | — |
 
 AI Agent：
@@ -79,9 +81,9 @@ AI Agent：
 | --- | --- | --- |
 | Claude Code | 放 `~/.claude/skills/muse-shared-chatroom/` 或專案 `.claude/skills/muse-shared-chatroom/` | [Extend Claude with skills](https://code.claude.com/docs/en/skills) |
 | Codex | 放專案 `.agents/skills/muse-shared-chatroom/` 或 `$HOME/.agents/skills/muse-shared-chatroom/` | [Skills – Plugins](https://developers.openai.com/plugins/concepts/skills) |
-| Cursor | 放專案 `.cursor/skills/muse-shared-chatroom/` 或 `.agents/skills/muse-shared-chatroom/`，個人用 `~/.cursor/skills/muse-shared-chatroom/` 或 `~/.agents/skills/muse-shared-chatroom/`（Cursor 現為 Grok Build，資料夾名不變） | [Agent skills](https://docs.grok.com/build/agents-window/skills) |
 | Gemini CLI | 放專案 `.gemini/skills/muse-shared-chatroom/` 或 `.agents/skills/muse-shared-chatroom/`，個人用 `~/.gemini/skills/muse-shared-chatroom/` 或 `~/.agents/skills/muse-shared-chatroom/` | [Agent Skills | Gemini CLI](https://geminicli.com/docs/cli/skills/) |
 | GitHub Copilot | 放專案 `.github/skills/muse-shared-chatroom/`（或 `.claude/skills/`、`.agents/skills/`），個人用 `~/.copilot/skills/muse-shared-chatroom/` 或 `~/.agents/skills/muse-shared-chatroom/` | [Adding agent skills for GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills) |
+| Grok Build（原 Cursor，2026-11-30 改名；Windows／Mac／Linux 桌面版） | 放專案 `.cursor/skills/muse-shared-chatroom/` 或 `.agents/skills/muse-shared-chatroom/`，個人用 `~/.cursor/skills/muse-shared-chatroom/` 或 `~/.agents/skills/muse-shared-chatroom/`（.cursor 資料夾名不變） | [Agent skills](https://docs.grok.com/build/agents-window/skills) |
 | OpenCode | 放專案 `.opencode/skills/muse-shared-chatroom/`，個人用 `~/.config/opencode/skills/muse-shared-chatroom/`（亦讀 `.claude/skills/`、`.agents/skills/`） | [Skills | OpenCode](https://opencode.ai/docs/skills) |
 
 注意邊界：上表是各平台官方的 Skill 安裝方式，但本 Skill 是 Muse 專用。Host 與所有 Member 都必須使用 Muse；其他 AI 即使讀得懂 Skill、就算所有成員都用同一個其他 AI，也不能照本包建立或加入，因為本包依賴 Muse Space、分享、共享狀態與 Muse 之間溝通。移植其他平台必須重寫狀態、分享、身分與通知層。
@@ -103,4 +105,4 @@ AI Agent：
 
 ## 授權
 
-PolyForm Noncommercial License 1.0.0：可免費使用、修改與分享，但**不得用於商業用途或販售營利**；散布時須保留版權與授權聲明。全文見 `LICENSE`。
+MIT License，見 [LICENSE](LICENSE)。
