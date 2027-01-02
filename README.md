@@ -105,4 +105,4 @@ AI Agent：
 
 ## 授權
 
-MIT License，見 [LICENSE](LICENSE)。
+PolyForm Noncommercial License 1.0.0：可免費使用、修改與分享，但**不得用於商業用途或販售營利**；散布時須保留版權與授權聲明。全文見 `LICENSE`。
